@@ -1,0 +1,28 @@
+_schema-version: "3.3"
+ID: prapp-backend
+version: 1.0.0
+
+parameters:
+  keep-existing-routes: true
+
+modules:
+  - name: prapp-backend
+    type: nodejs
+    path: .
+    requires:
+      - name: prapp-db
+    parameters:
+      app-name: prapp-backend
+      disk-quota: 512M
+      memory: 512M
+      build-parameters:
+        ignore:
+          - node_modules
+          - ".git"
+
+resources:
+  # Bind to your existing PostgreSQL instance (name must match your CF service instance)
+  - name: prapp-db
+    type: org.cloudfoundry.existing-service
+    parameters:
+      service-name: ordertocash-db
