@@ -12,31 +12,45 @@ function jsonRes(res, status, data) {
   res.status(status).json(data);
 }
 
-// ----- Auth placeholder (JWT later / XSUAA) -----
-router.post('/auth/login', async (req, res) => {
+// ----- Auth: XSUAA-backed current user endpoint -----
+router.get('/auth/me', async (req, res) => {
   try {
-    const { email } = req.body || {};
-    if (!email) return jsonRes(res, 400, { error: 'email required' });
+    const authInfo = req.authInfo;
+    const emailFromToken =
+      (authInfo && authInfo.getEmail && authInfo.getEmail()) ||
+      (req.user && (req.user.email || req.user.id));
+
+    if (!emailFromToken) {
+      return jsonRes(res, 401, { error: 'No email in XSUAA token' });
+    }
+
     const db = await cds.connect();
-    const [user] = await db.run(SELECT.one.from('db.user_account').where({ email }));
-    if (!user) return jsonRes(res, 401, { error: 'Invalid credentials' });
-    const token = 'placeholder-jwt-' + Buffer.from(email).toString('base64');
-    return jsonRes(res, 200, { token, user: { user_id: user.user_id, email: user.email } });
-  } catch (e) {
-    console.error('auth/login:', e.message);
-    // Dev bypass: when DB is unavailable, allow login with provided email so app is usable locally
-    const { email } = req.body || {};
-    if (email) {
-      const token = 'placeholder-jwt-' + Buffer.from(email).toString('base64');
-      return jsonRes(res, 200, {
-        token,
-        user: { user_id: 'dev-user', email },
-        _devBypass: 'Database unavailable; using placeholder login. Start PostgreSQL and run migrations for real auth.'
+    const user = await db.run(
+      SELECT.one.from('db.user_account').where({ email: emailFromToken, status: 'ACTIVE' })
+    );
+
+    if (!user) {
+      return jsonRes(res, 403, {
+        error: 'No application user account found for this email',
+        email: emailFromToken
       });
     }
-    return jsonRes(res, 503, {
-      error: 'Database unavailable. Start PostgreSQL, run migrations (see LOCAL_RUN.md), or try again with an email for placeholder login.'
+
+    const assignments = await db.run(
+      SELECT.from('db.user_role_assignment').where({ user_id: user.user_id })
+    );
+
+    const roles = assignments.map(a => a.role_id);
+
+    return jsonRes(res, 200, {
+      email: emailFromToken,
+      userId: user.user_id,
+      tenantId: user.tenant_id,
+      roles
     });
+  } catch (e) {
+    console.error('auth/me:', e);
+    return jsonRes(res, 500, { error: 'Failed to load current user profile' });
   }
 });
 

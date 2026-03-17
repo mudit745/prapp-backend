@@ -1,8 +1,4 @@
 'use strict';
-
-// Force dummy auth when no XSUAA is bound (avoids "jwt configured but no XSUAA" crash on BTP)
-process.env.CDS_REQUIRES_AUTH = process.env.CDS_REQUIRES_AUTH || JSON.stringify({ kind: 'dummy' });
-
 require('dotenv').config();
 const { loadDbConfig } = require('./lib/db-config');
 loadDbConfig();

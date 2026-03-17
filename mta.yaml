@@ -11,6 +11,7 @@ modules:
     path: .
     requires:
       - name: prapp-db
+      - name: uaa_procurementfrontend
     parameters:
       app-name: prapp-backend
       disk-quota: 512M
@@ -26,3 +27,11 @@ resources:
     type: org.cloudfoundry.existing-service
     parameters:
       service-name: ordertocash-db
+
+  # XSUAA instance for backend (reuse frontend xs-security.json)
+  - name: uaa_procurementfrontend
+    type: org.cloudfoundry.managed-service
+    parameters:
+      path: ../frontend-react/public/xs-security.json
+      service: xsuaa
+      service-plan: application
